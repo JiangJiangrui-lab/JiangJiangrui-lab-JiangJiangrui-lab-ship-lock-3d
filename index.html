@@ -1,0 +1,1298 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>三峡大坝双线五级船闸全周期监控仿真系统</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <style>
+        :root {
+            --bg-color: #dbeafe;
+            --panel-bg: rgba(15, 23, 42, 0.92);
+            --panel-border: rgba(255, 255, 255, 0.12);
+            --primary-blue: #3b82f6;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-yellow: #fbbf24;
+            --accent-green: #22c55e;
+            --accent-red: #ef4444;
+        }
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: var(--bg-color);
+            font-family: 'Segoe UI', 'PingFang SC', system-ui, sans-serif;
+            user-select: none;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+        .top-bar {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            background: var(--panel-bg);
+            padding: 10px 40px;
+            border-radius: 50px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.3);
+            border: 1px solid var(--panel-border);
+            backdrop-filter: blur(12px);
+        }
+        .top-bar h1 {
+            margin: 0;
+            color: var(--text-main);
+            font-size: 1.3rem;
+            font-weight: 600;
+            letter-spacing: 1px;
+            white-space: nowrap;
+        }
+        .top-badge {
+            background: rgba(59, 130, 246, 0.2);
+            color: #60a5fa;
+            padding: 4px 14px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            border: 1px solid rgba(59, 130, 246, 0.5);
+            white-space: nowrap;
+        }
+        .side-panel {
+            position: absolute;
+            top: 90px;
+            z-index: 10;
+            background: var(--panel-bg);
+            border-radius: 16px;
+            border: 1px solid var(--panel-border);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+            backdrop-filter: blur(12px);
+        }
+        .left-panel {
+            left: 20px;
+            width: 380px;
+            bottom: 90px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+        .panel-title {
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-left: 3px solid var(--primary-blue);
+            padding-left: 12px;
+            margin-bottom: 16px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            font-weight: 500;
+        }
+        .steps-container {
+            flex: 1;
+            overflow-y: auto;
+            margin-bottom: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding-right: 5px;
+        }
+        .step-item {
+            padding: 10px 12px;
+            border-radius: 8px;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid transparent;
+            color: var(--text-muted);
+            font-size: 0.82rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transition: all 0.3s;
+        }
+        .step-item .step-num {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #334155;
+            color: #fff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 0.7rem;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+        .step-item.active {
+            background: rgba(59, 130, 246, 0.15);
+            border-color: rgba(59, 130, 246, 0.5);
+            color: var(--text-main);
+        }
+        .step-item.active .step-num {
+            background: var(--primary-blue);
+        }
+        .step-item.done {
+            color: #64748b;
+        }
+        .btn-row {
+            display: flex;
+            gap: 10px;
+            margin-top: 5px;
+        }
+        .btn-next {
+            flex: 1;
+            background: var(--primary-blue);
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(59, 130, 246, 0.4);
+        }
+        .btn-next:hover:not(:disabled) {
+            background: #2563eb;
+        }
+        .btn-next:disabled {
+            background: #475569;
+            color: #94a3b8;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+        .btn-direction {
+            background: rgba(251, 191, 36, 0.15);
+            color: var(--accent-yellow);
+            border: 1px solid rgba(251, 191, 36, 0.4);
+            padding: 14px 18px;
+            border-radius: 10px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            white-space: nowrap;
+        }
+        .btn-direction:hover {
+            background: rgba(251, 191, 36, 0.25);
+        }
+        .btn-direction.upstream {
+            color: var(--accent-green);
+            border-color: rgba(34, 197, 94, 0.5);
+            background: rgba(34, 197, 94, 0.1);
+        }
+        .btn-reset {
+            background: transparent;
+            color: var(--text-muted);
+            border: 1px solid #475569;
+            padding: 10px;
+            border-radius: 8px;
+            margin-top: 10px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            width: 100%;
+            transition: all 0.3s;
+        }
+        .btn-reset:hover {
+            background: rgba(255,255,255,0.05);
+            color: white;
+        }
+        .right-panel {
+            right: 20px;
+            width: 320px;
+            padding: 20px;
+        }
+        .elevation-display {
+            text-align: center;
+            margin-bottom: 16px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding-bottom: 14px;
+        }
+        .elevation-display h3 {
+            margin: 0;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            font-weight: normal;
+        }
+        .elevation-display .val {
+            font-size: 2.4rem;
+            color: var(--accent-yellow);
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+            text-shadow: 0 0 12px rgba(251, 191, 36, 0.4);
+        }
+        .grid-status {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 6px;
+            margin-bottom: 14px;
+        }
+        .status-box {
+            background: rgba(0,0,0,0.2);
+            padding: 7px 5px;
+            border-radius: 6px;
+            text-align: center;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        .status-box .label {
+            font-size: 0.62rem;
+            color: var(--text-muted);
+            margin-bottom: 3px;
+        }
+        .status-box .value {
+            font-size: 0.75rem;
+            font-weight: bold;
+        }
+        .info-card {
+            background: rgba(251, 191, 36, 0.1);
+            border: 1px solid rgba(251, 191, 36, 0.3);
+            border-radius: 10px;
+            padding: 14px;
+            margin-top: 12px;
+        }
+        .info-card h4 {
+            margin: 0 0 8px 0;
+            color: var(--accent-yellow);
+            font-size: 0.82rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .info-card .change-q-btn {
+            cursor: pointer;
+            background: rgba(251, 191, 36, 0.2);
+            border: none;
+            color: var(--accent-yellow);
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            transition: background 0.3s;
+        }
+        .info-card .change-q-btn:hover {
+            background: rgba(251, 191, 36, 0.4);
+        }
+        .info-card p {
+            margin: 0;
+            font-size: 0.75rem;
+            color: #cbd5e1;
+            line-height: 1.5;
+        }
+        .bottom-bar {
+            position: absolute;
+            bottom: 20px;
+            left: 420px;
+            right: 20px;
+            z-index: 10;
+            background: var(--panel-bg);
+            border-radius: 12px;
+            border: 1px solid var(--panel-border);
+            padding: 14px 20px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            backdrop-filter: blur(10px);
+        }
+        .bottom-bar .tag {
+            background: rgba(59, 130, 246, 0.25);
+            color: #60a5fa;
+            padding: 5px 14px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+        .bottom-bar .desc {
+            color: var(--text-main);
+            font-size: 0.9rem;
+            flex: 1;
+        }
+        .bottom-bar .line-tag {
+            background: rgba(34, 197, 94, 0.15);
+            color: #4ade80;
+            padding: 5px 14px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: bold;
+        }
+        .warning-toast {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 100;
+            background: rgba(239, 68, 68, 0.95);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 30px;
+            font-size: 1rem;
+            font-weight: bold;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+            box-shadow: 0 10px 30px rgba(239, 68, 68, 0.6);
+        }
+        .warning-toast.show {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+<div id="canvas-container"></div>
+
+<div class="top-bar">
+    <h1>🚢 三峡大坝双线五级船闸 · 地下渠道式输水廊道</h1>
+    <div class="top-badge">监测中心在线</div>
+    <div class="top-badge" id="dir-badge" style="background:rgba(251,191,36,0.2);color:#fbbf24;">▼ 下行</div>
+</div>
+
+<div class="side-panel left-panel">
+    <div class="panel-title">📋 主控操纵工艺流程 (双线五级)</div>
+    <div class="steps-container" id="steps-list"></div>
+    <div class="btn-row">
+        <button class="btn-next" id="btn-next" onclick="executeNextStep()">执行下一步：平衡水位</button>
+        <button class="btn-direction" id="btn-direction" onclick="toggleDirection()">切换上行 ▲</button>
+    </div>
+    <button class="btn-reset" onclick="resetSimulation()">重置仿真系统状态</button>
+</div>
+
+<div class="side-panel right-panel">
+    <div class="panel-title">📊 遥测实时监视中心</div>
+    <div class="elevation-display">
+        <h3>承船位置高程 (Elevation)</h3>
+        <div class="val" id="ui-elevation">175.0 m</div>
+    </div>
+    <div class="grid-status" id="grid-status"></div>
+    <div class="info-card">
+        <h4>
+            <span>💡 三峡工程科普知识</span>
+            <button class="change-q-btn" onclick="nextQuestion()">换一个问题</button>
+        </h4>
+        <p id="q-text">当万吨级巨轮驶入三峡闸室时，闸室底部的承重会瞬间变大吗？</p>
+        <p id="a-text" style="margin-top:6px; color:var(--accent-green);"><strong>答：完全不会！</strong>根据阿基米德浮力原理，船排开的水的重量正好等于船的重量。多余的水会通过连通器溢出，闸底受压保持不变！</p>
+    </div>
+</div>
+
+<div class="bottom-bar">
+    <div class="tag" id="ui-step-tag">三峡工况 0 / 15</div>
+    <div class="desc" id="ui-step-desc">系统初始化完毕。万吨船队停靠在三峡大坝175m蓄水区，等待进入第一级闸室。双线五级船闸准备就绪，请下达动作指令。</div>
+    <div class="line-tag" id="ui-line-tag">🟢 B线(近)活跃</div>
+</div>
+
+<div class="warning-toast" id="warning-toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+
+<script>
+    // ==========================================
+    // 1. 场景初始化
+    // ==========================================
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xdbeafe);
+
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 1, 2500);
+    camera.position.set(340, 180, 300);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.maxPolarAngle = Math.PI / 2 - 0.05;
+    controls.target.set(120, 0, 22);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+    const mainLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    mainLight.position.set(150, 250, 200);
+    mainLight.castShadow = true;
+    mainLight.shadow.mapSize.width = 2048;
+    mainLight.shadow.mapSize.height = 2048;
+    mainLight.shadow.camera.left = -400;
+    mainLight.shadow.camera.right = 400;
+    mainLight.shadow.camera.top = 300;
+    mainLight.shadow.camera.bottom = -200;
+    scene.add(mainLight);
+
+    // ==========================================
+    // 2. 常量定义 — 双线五级船闸
+    // ==========================================
+    const lockW = 40, lockL = 60, wallT = 10;
+    const PASSAGE_HALF = 9;
+    const GATE_OPEN_Y = 78;
+    const NUM_GATES = 5;
+    const NUM_LEVELS = 6;
+    const LZ_A = -22, LZ_B = 22;
+    const MIDDLE_START = -2, MIDDLE_END = 2;
+    const H = { up: 60, c1: 51, c2: 42, c3: 33, c4: 24, down: 15 };
+    const INITIAL_H = { ...H };
+    const LEVEL_ORDER = ['up', 'c1', 'c2', 'c3', 'c4', 'down'];
+    const GATE_X = [0, 60, 120, 180, 240];
+    const WATER_CX = { up: -30, c1: 30, c2: 90, c3: 150, c4: 210, down: 270 };
+
+    let activeLineZ = LZ_B;
+    let waterMeshes = {}, gateMeshes = {}, shipObj, corridorData = {};
+    let currentStep = 0, isAnimating = false;
+    let direction = 'downstream';
+    let gateOpenState = { 1: false, 2: false, 3: false, 4: false, 5: false };
+    let activeCorridorId = null;
+    let corridorParticles = {};
+    let processSteps = [];
+
+    // ==========================================
+    // 3. 材质定义
+    // ==========================================
+    const concreteMat = new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.85, metalness: 0.05 });
+    const concreteDark = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.9 });
+    const concreteMid = new THREE.MeshStandardMaterial({ color: 0xb0b7c3, roughness: 0.88, metalness: 0.03 });
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.4, metalness: 0.6 });
+    const metalDark = new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.5, metalness: 0.7 });
+    const waterMat = new THREE.MeshPhysicalMaterial({
+        color: 0x38bdf8, transmission: 0.7, opacity: 1, transparent: true,
+        roughness: 0.1, ior: 1.2, thickness: 10
+    });
+    const glassFloorMat = new THREE.MeshPhysicalMaterial({
+        color: 0xbae6fd, roughness: 0.08, metalness: 0.02,
+        transparent: true, opacity: 0.38, transmission: 0.25, ior: 1.05
+    });
+    // 渠道式廊道材质 — 侧壁和底部透明以展示输水过程
+    const channelOuterMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.95 });
+    const channelInnerMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7 });
+    const channelInnerActiveMat = new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.15, emissive: 0x06b6d4, emissiveIntensity: 1.2 });
+    const channelSideMat = new THREE.MeshPhysicalMaterial({ color: 0x94a3b8, roughness: 0.3, metalness: 0.05, transparent: true, opacity: 0.22 });
+    const channelFloorMat = new THREE.MeshPhysicalMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.05, transparent: true, opacity: 0.28 });
+    const valveClosedMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3, emissive: 0x330000, emissiveIntensity: 0.4 });
+    const valveOpenMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.3, emissive: 0x003300, emissiveIntensity: 0.8 });
+    const particleMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.1, emissive: 0x38bdf8, emissiveIntensity: 0.9 });
+
+    // ==========================================
+    // 4. 构建建筑结构 — 双线五级
+    // ==========================================
+    function buildArchitecture() {
+        const ag = new THREE.Group();
+        const totalLen = lockL * 5;
+
+        // 不再使用大块实心底座 —— 地下U形廊道需要暴露出来可见
+        // 结构由端墙、后墙、中隔墩和框架闸墩支撑，透明底板覆盖闸室区域
+
+        const backWallZ = LZ_A - lockW / 2 - wallT / 2;
+        const bwGeo = new THREE.BoxGeometry(totalLen + 80, 80, wallT);
+        const backWall = new THREE.Mesh(bwGeo, concreteMat);
+        backWall.position.set(totalLen / 2 - lockL / 2, 40, backWallZ);
+        backWall.castShadow = true; backWall.receiveShadow = true;
+        ag.add(backWall);
+
+        const midGeo = new THREE.BoxGeometry(totalLen + 80, 80, MIDDLE_END - MIDDLE_START);
+        const midWall = new THREE.Mesh(midGeo, concreteMid);
+        midWall.position.set(totalLen / 2 - lockL / 2, 40, (MIDDLE_START + MIDDLE_END) / 2);
+        midWall.castShadow = true; midWall.receiveShadow = true;
+        ag.add(midWall);
+
+        const frontWallZ = LZ_B + lockW / 2 + wallT / 2;
+        const fwGeo = new THREE.BoxGeometry(totalLen + 80, 12, wallT);
+        const frontLowWall = new THREE.Mesh(fwGeo, concreteMat);
+        frontLowWall.position.set(totalLen / 2 - lockL / 2, 6, frontWallZ);
+        frontLowWall.castShadow = true; frontLowWall.receiveShadow = true;
+        ag.add(frontLowWall);
+
+        function buildEndWall(x) {
+            const g = new THREE.Group();
+            const fullZW = (frontWallZ + wallT / 2) - (backWallZ - wallT / 2);
+            const fullZC = (backWallZ - wallT / 2 + frontWallZ + wallT / 2) / 2;
+            const body = new THREE.BoxGeometry(wallT, 80, fullZW);
+            const m = new THREE.Mesh(body, concreteMat);
+            m.position.set(0, 40, fullZC);
+            m.castShadow = true; m.receiveShadow = true;
+            g.add(m);
+            g.position.set(x, 0, 0);
+            return g;
+        }
+        ag.add(buildEndWall(-lockL));
+        ag.add(buildEndWall(lockL * 5));
+
+        const floorGeo = new THREE.BoxGeometry(totalLen, 2.5, lockW * 2 + (MIDDLE_END - MIDDLE_START));
+        const floor = new THREE.Mesh(floorGeo, glassFloorMat);
+        floor.position.set(totalLen / 2 - lockL / 2, 1.25, 0);
+        floor.receiveShadow = true;
+        floor.renderOrder = 1;
+        ag.add(floor);
+
+        GATE_X.forEach(gx => {
+            buildFramePillar(ag, gx, MIDDLE_END, LZ_B + lockW / 2, LZ_B - PASSAGE_HALF, LZ_B + PASSAGE_HALF);
+            buildFramePillar(ag, gx, LZ_A - lockW / 2, MIDDLE_START, LZ_A - PASSAGE_HALF, LZ_A + PASSAGE_HALF);
+        });
+
+        scene.add(ag);
+    }
+
+    function buildFramePillar(parentGroup, gx, backZ, frontZ, passZMin, passZMax) {
+        const pg = new THREE.Group();
+        const backColW = passZMin - backZ;
+        const backColCZ = (backZ + passZMin) / 2;
+        if (backColW > 0.5) {
+            const colBackGeo = new THREE.BoxGeometry(wallT, 78, backColW);
+            const colBack = new THREE.Mesh(colBackGeo, concreteMat);
+            colBack.position.set(0, 39, backColCZ);
+            colBack.castShadow = true; colBack.receiveShadow = true;
+            pg.add(colBack);
+        }
+        const frontColW = frontZ - passZMax;
+        const frontColCZ = (passZMax + frontZ) / 2;
+        if (frontColW > 0.5) {
+            const colFrontGeo = new THREE.BoxGeometry(wallT, 78, frontColW);
+            const colFront = new THREE.Mesh(colFrontGeo, concreteMat);
+            colFront.position.set(0, 39, frontColCZ);
+            colFront.castShadow = true; colFront.receiveShadow = true;
+            pg.add(colFront);
+        }
+        const beamW = frontZ - backZ;
+        const beamCZ = (backZ + frontZ) / 2;
+        const beamGeo = new THREE.BoxGeometry(wallT, 6, beamW);
+        const beam = new THREE.Mesh(beamGeo, concreteMat);
+        beam.position.set(0, 77, beamCZ);
+        beam.castShadow = true;
+        pg.add(beam);
+        const sillGeo = new THREE.BoxGeometry(wallT + 2, 3, PASSAGE_HALF * 2 + 2);
+        const sill = new THREE.Mesh(sillGeo, metalDark);
+        sill.position.set(0, 1.5, (passZMin + passZMax) / 2);
+        sill.receiveShadow = true;
+        pg.add(sill);
+        [-1, 1].forEach(side => {
+            const trackGeo = new THREE.BoxGeometry(2, 76, 1.5);
+            const track = new THREE.Mesh(trackGeo, metalDark);
+            track.position.set(0, 38, (passZMin + passZMax) / 2 + side * (PASSAGE_HALF + 1));
+            pg.add(track);
+        });
+        pg.position.set(gx, 0, 0);
+        parentGroup.add(pg);
+    }
+
+    // ==========================================
+    // 5. 构建地下渠道式输水廊道 (双线 × 5条)
+    // ==========================================
+    function buildCorridors() {
+        GATE_X.forEach((gx, idx) => {
+            buildUCorridor(idx + 1, gx, LZ_B, true);
+            buildUCorridor(idx + 1, gx, LZ_A, false);
+        });
+    }
+
+    // U形地下廊道 — 两个输水口 + U形渠道 + 中央阀门
+    function buildUCorridor(cid, cx, cz, isActive) {
+        const cg = new THREE.Group();
+        const halfSpan = lockL * 0.42;
+        const chLen = halfSpan * 1.85;   // 渠道总长
+        const chW = 14;                   // U形渠内宽(z)
+        const chH = 7;                    // U形渠深度(y)
+        const chY = -4;                   // U形渠中心y（地下）
+        const wallT = 1.2;               // 渠壁厚度
+        const portLen = 8;               // 输水口长度(x)
+        const portGap = 4;               // 输水口与阀门间距
+
+        // === U形渠底（透明） ===
+        const floorGeo = new THREE.BoxGeometry(chLen, 0.6, chW);
+        const floor = new THREE.Mesh(floorGeo, channelFloorMat);
+        floor.position.set(cx, chY - chH/2, cz);
+        floor.receiveShadow = true;
+        cg.add(floor);
+
+        // === U形两侧渠壁（透明） ===
+        [-1, 1].forEach(side => {
+            const wallGeo = new THREE.BoxGeometry(chLen, chH, wallT);
+            const wall = new THREE.Mesh(wallGeo, channelSideMat);
+            wall.position.set(cx, chY, cz + side * (chW/2 - wallT/2));
+            wall.castShadow = false;
+            wall.receiveShadow = true;
+            wall.renderOrder = 1;
+            cg.add(wall);
+        });
+
+        // === 两端封口（填住渠端，形成完整U形槽） ===
+        [-1, 1].forEach(side => {
+            const endGeo = new THREE.BoxGeometry(1.5, chH, chW - wallT*2);
+            const endWall = new THREE.Mesh(endGeo, channelSideMat);
+            endWall.position.set(cx + side * (chLen/2 - 0.8), chY, cz);
+            endWall.renderOrder = 1;
+            cg.add(endWall);
+        });
+
+        // === 两个输水口（端部水池，连接闸室底部） ===
+        const portMeshes = [];
+        [-1, 1].forEach(side => {
+            const portX = cx + side * (chLen/2 - portLen/2 - 1.5);
+            const portGeo = new THREE.BoxGeometry(portLen, chH - 1, chW - wallT*2 - 1);
+            const port = new THREE.Mesh(portGeo, channelInnerMat);
+            port.position.set(portX, chY, cz);
+            port.name = `u-port-${cid}-${side > 0 ? 'R' : 'L'}`;
+            cg.add(port);
+            portMeshes.push(port);
+        });
+
+        // === 中央阀门机构 ===
+        const valveGroup = new THREE.Group();
+        const valveBodyGeo = new THREE.BoxGeometry(3.5, chH - 1.5, chW - wallT*2 - 1);
+        const valveBody = new THREE.Mesh(valveBodyGeo, valveClosedMat.clone());
+        valveBody.position.y = chY;
+        valveBody.castShadow = true;
+        valveGroup.add(valveBody);
+
+        const stemGeo = new THREE.CylinderGeometry(0.4, 0.4, 8, 8);
+        const stem = new THREE.Mesh(stemGeo, metalMat);
+        stem.position.y = chY + 5.5;
+        valveGroup.add(stem);
+
+        const wheelGeo = new THREE.TorusGeometry(2.2, 0.4, 8, 16);
+        const wheel = new THREE.Mesh(wheelGeo, metalMat);
+        wheel.position.y = chY + 9;
+        valveGroup.add(wheel);
+
+        valveGroup.position.set(cx, 0, cz);
+        cg.add(valveGroup);
+
+        scene.add(cg);
+
+        if (isActive) {
+            corridorData[cid] = {
+                group: cg,
+                ports: portMeshes,          // 两个输水口（替代之前的inner）
+                valveBody: valveBody,
+                valveGroup: valveGroup,
+                wheel: wheel,
+                x: cx, z: cz,
+                label: `廊道${cid}`,
+                isOpen: false,
+                basePortMat: channelInnerMat,
+                activePortMat: channelInnerActiveMat
+            };
+            createUCorridorParticles(cid, cx, cz, chLen, chW, chY);
+        }
+    }
+
+    function createUCorridorParticles(cid, cx, cz, chLen, chW, chY) {
+        const particles = [];
+        const count = 24;
+        const halfLen = chLen * 0.40;
+        const halfW = (chW / 2) - 2.5;
+        for (let i = 0; i < count; i++) {
+            const pGeo = new THREE.SphereGeometry(0.35, 8, 8);
+            const p = new THREE.Mesh(pGeo, particleMat.clone());
+            p.position.set(
+                cx - halfLen + Math.random() * halfLen * 2,
+                chY + (Math.random() - 0.5) * 3,
+                cz + (Math.random() - 0.5) * halfW * 2
+            );
+            p.visible = false;
+            p.userData = {
+                baseX: cx - halfLen,
+                range: halfLen * 2,
+                speed: 0.25 + Math.random() * 0.5,
+                offset: Math.random() * Math.PI * 2
+            };
+            scene.add(p);
+            particles.push(p);
+        }
+        corridorParticles[cid] = particles;
+    }
+
+    // ==========================================
+    // 6. 构建水体与闸门（仅活跃线 B）
+    // ==========================================
+    function buildWaterAndGates() {
+        LEVEL_ORDER.forEach((levelId, index) => {
+            const cx = WATER_CX[levelId];
+            const cz = activeLineZ;
+
+            const waterGeo = new THREE.BoxGeometry(lockL - wallT - 0.2, 1, lockW);
+            waterGeo.translate(0, 0.5, 0);
+            const water = new THREE.Mesh(waterGeo, waterMat);
+            water.position.set(cx, 2, cz);
+            water.scale.y = H[levelId];
+            water.name = `water-${levelId}`;
+            water.renderOrder = 2;
+            scene.add(water);
+            waterMeshes[levelId] = { mesh: water, currentH: H[levelId] };
+
+            if (index < NUM_GATES) {
+                const gateId = index + 1;
+                const gx = GATE_X[index];
+                const gateGroup = new THREE.Group();
+                const gateW = PASSAGE_HALF * 2 + 4;
+
+                const gateGeo = new THREE.BoxGeometry(5, 72, gateW);
+                const gate = new THREE.Mesh(gateGeo, metalMat);
+                gate.position.y = 36;
+                gate.castShadow = true; gate.receiveShadow = true;
+                gate.name = `gate-${gateId}`;
+                gateGroup.add(gate);
+
+                for (let ry = 10; ry <= 62; ry += 13) {
+                    const ribGeo = new THREE.BoxGeometry(6, 1.5, gateW + 1);
+                    const rib = new THREE.Mesh(ribGeo, metalDark);
+                    rib.position.y = ry;
+                    gateGroup.add(rib);
+                }
+
+                const sealGeo = new THREE.BoxGeometry(5.5, 2, gateW + 2);
+                const seal = new THREE.Mesh(sealGeo, new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.2 }));
+                seal.position.y = 1;
+                gateGroup.add(seal);
+
+                const colliderGeo = new THREE.BoxGeometry(8, 74, gateW + 6);
+                const collider = new THREE.Mesh(colliderGeo,
+                    new THREE.MeshBasicMaterial({ visible: false, transparent: true, opacity: 0 }));
+                collider.position.y = 37;
+                collider.name = `gate-collider-${gateId}`;
+                gateGroup.add(collider);
+
+                gateGroup.position.set(gx, 0, cz);
+                scene.add(gateGroup);
+                gateMeshes[gateId] = {
+                    group: gateGroup,
+                    mesh: gate,
+                    collider: collider,
+                    x: gx, z: cz
+                };
+            }
+        });
+    }
+
+    // ==========================================
+    // 7. 构建船舶
+    // ==========================================
+    function buildShip(startX, startY, startZ) {
+        if (shipObj) {
+            scene.remove(shipObj);
+            shipObj.traverse(c => {
+                if (c.geometry && c !== shipObj) c.geometry.dispose();
+            });
+        }
+        shipObj = new THREE.Group();
+        const hullGeo = new THREE.BoxGeometry(20, 6, 12);
+        const hull = new THREE.Mesh(hullGeo, new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.3, metalness: 0.4 }));
+        hull.position.y = 3; hull.castShadow = true; hull.receiveShadow = true;
+        hull.name = 'ship-hull';
+        shipObj.add(hull);
+
+        const cabinGeo = new THREE.BoxGeometry(8, 5, 8);
+        const cabin = new THREE.Mesh(cabinGeo, new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.2 }));
+        cabin.position.set(-4, 8.5, 0); cabin.castShadow = true;
+        shipObj.add(cabin);
+
+        const funnelGeo = new THREE.CylinderGeometry(1, 1.5, 6, 8);
+        const funnel = new THREE.Mesh(funnelGeo, new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5 }));
+        funnel.position.set(-6, 13, 0); funnel.castShadow = true;
+        shipObj.add(funnel);
+
+        const bowGeo = new THREE.ConeGeometry(2, 4, 8);
+        const bow = new THREE.Mesh(bowGeo, new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3, emissive: 0xef4444, emissiveIntensity: 0.2 }));
+        bow.rotation.z = -Math.PI / 2;
+        bow.position.set(10, 3, 0);
+        shipObj.add(bow);
+
+        shipObj.position.set(startX, startY, startZ);
+        // 上行时船头朝左（-x），下行时船头朝右（+x）
+        shipObj.rotation.y = (direction === 'upstream') ? Math.PI : 0;
+        scene.add(shipObj);
+    }
+
+    // ==========================================
+    // 8. 碰撞检测与安全系统
+    // ==========================================
+    function getShipCurrentChamber() {
+        const sx = shipObj.position.x;
+        if (sx < 0) return 'up';
+        if (sx < lockL) return 'c1';
+        if (sx < lockL * 2) return 'c2';
+        if (sx < lockL * 3) return 'c3';
+        if (sx < lockL * 4) return 'c4';
+        return 'down';
+    }
+
+    function showWarning(msg) {
+        const toast = document.getElementById('warning-toast');
+        toast.innerText = '⚠️ ' + msg;
+        toast.classList.add('show');
+        clearTimeout(toast._timeout);
+        toast._timeout = setTimeout(() => toast.classList.remove('show'), 2500);
+    }
+
+    function updateCollisionUI() {
+        const el = document.getElementById('ui-collision');
+        if (!el) return;
+        const sx = shipObj.position.x;
+        let nearClosedGate = false;
+        for (let gid = 1; gid <= NUM_GATES; gid++) {
+            if (!gateOpenState[gid]) {
+                const gx = GATE_X[gid - 1];
+                if (Math.abs(sx - gx) < 15) {
+                    nearClosedGate = true;
+                    break;
+                }
+            }
+        }
+        if (nearClosedGate) {
+            el.innerText = '注意间距 ⚡';
+            el.style.color = 'var(--accent-yellow)';
+        } else {
+            el.innerText = '安全 ✓';
+            el.style.color = 'var(--accent-green)';
+        }
+    }
+
+    // ==========================================
+    // 9. 初始构建
+    // ==========================================
+    buildArchitecture();
+    buildCorridors();
+    buildWaterAndGates();
+    buildShip(WATER_CX.up, H.up + 2, activeLineZ);
+
+    // ==========================================
+    // 10. 工艺流程定义
+    // ==========================================
+    function buildProcessSteps() {
+        if (direction === 'downstream') {
+            return [
+                { name: "初始状态 (175m库区待命)", btn: "执行下一步：开启一号廊道平齐水位", action: null },
+                { name: "开启一号廊道平齐水位 (上游↔一闸)", btn: "执行下一步：开启一号闸门", action: () => executeWaterBalance('up', 'c1', 1) },
+                { name: "开启一号主闸门", btn: "执行下一步：船队驶入一号闸室", action: () => executeGateOpen(1) },
+                { name: "船队驶入一号闸室并关闸泄水", btn: "执行下一步：开启二号闸门", action: () => executeShipMove(WATER_CX.c1, 'c1', () => { executeGateClose(1); setTimeout(() => executeWaterBalance('c1', 'c2', 2), 1500); }) },
+                { name: "一号闸室水位已平齐 (→二闸)", btn: "执行下一步：开启二号闸门", action: null },
+                { name: "开启二号主闸门", btn: "执行下一步：船队驶入二号闸室", action: () => executeGateOpen(2) },
+                { name: "船队驶入二号闸室并关闸泄水", btn: "执行下一步：开启三号闸门", action: () => executeShipMove(WATER_CX.c2, 'c2', () => { executeGateClose(2); setTimeout(() => executeWaterBalance('c2', 'c3', 3), 1500); }) },
+                { name: "二号闸室水位已平齐 (→三闸)", btn: "执行下一步：开启三号闸门", action: null },
+                { name: "开启三号主闸门", btn: "执行下一步：船队驶入三号闸室", action: () => executeGateOpen(3) },
+                { name: "船队驶入三号闸室并关闸泄水", btn: "执行下一步：开启四号闸门", action: () => executeShipMove(WATER_CX.c3, 'c3', () => { executeGateClose(3); setTimeout(() => executeWaterBalance('c3', 'c4', 4), 1500); }) },
+                { name: "三号闸室水位已平齐 (→四闸)", btn: "执行下一步：开启四号闸门", action: null },
+                { name: "开启四号主闸门", btn: "执行下一步：船队驶入四号闸室", action: () => executeGateOpen(4) },
+                { name: "船队驶入四号闸室并关闸泄水", btn: "执行下一步：开启五号闸门", action: () => executeShipMove(WATER_CX.c4, 'c4', () => { executeGateClose(4); setTimeout(() => executeWaterBalance('c4', 'down', 5), 1500); }) },
+                { name: "四号闸室水位已平齐 (→下游)", btn: "执行下一步：开启五号闸门", action: null },
+                { name: "开启五号主闸门", btn: "执行下一步：驶入三斗坪航道", action: () => executeGateOpen(5) },
+                { name: "顺利通过三峡五级船闸 (下行)", btn: "全线通航完成 ✓", action: () => executeShipMove(WATER_CX.down, 'down', null) }
+            ];
+        } else {
+            return [
+                { name: "初始状态 (62m下游待命)", btn: "执行下一步：开启五号廊道平齐水位", action: null },
+                { name: "开启五号廊道平齐水位 (下游↔四闸)", btn: "执行下一步：开启五号闸门", action: () => executeWaterBalance('down', 'c4', 5) },
+                { name: "开启五号主闸门", btn: "执行下一步：船队驶入四号闸室", action: () => executeGateOpen(5) },
+                { name: "船队驶入四号闸室并关闸补水", btn: "执行下一步：开启四号闸门", action: () => executeShipMove(WATER_CX.c4, 'c4', () => { executeGateClose(5); setTimeout(() => executeWaterBalance('c4', 'c3', 4), 1500); }) },
+                { name: "四号闸室水位已平齐 (→三闸)", btn: "执行下一步：开启四号闸门", action: null },
+                { name: "开启四号主闸门", btn: "执行下一步：船队驶入三号闸室", action: () => executeGateOpen(4) },
+                { name: "船队驶入三号闸室并关闸补水", btn: "执行下一步：开启三号闸门", action: () => executeShipMove(WATER_CX.c3, 'c3', () => { executeGateClose(4); setTimeout(() => executeWaterBalance('c3', 'c2', 3), 1500); }) },
+                { name: "三号闸室水位已平齐 (→二闸)", btn: "执行下一步：开启三号闸门", action: null },
+                { name: "开启三号主闸门", btn: "执行下一步：船队驶入二号闸室", action: () => executeGateOpen(3) },
+                { name: "船队驶入二号闸室并关闸补水", btn: "执行下一步：开启二号闸门", action: () => executeShipMove(WATER_CX.c2, 'c2', () => { executeGateClose(3); setTimeout(() => executeWaterBalance('c2', 'c1', 2), 1500); }) },
+                { name: "二号闸室水位已平齐 (→一闸)", btn: "执行下一步：开启二号闸门", action: null },
+                { name: "开启二号主闸门", btn: "执行下一步：船队驶入一号闸室", action: () => executeGateOpen(2) },
+                { name: "船队驶入一号闸室并关闸补水", btn: "执行下一步：开启一号闸门", action: () => executeShipMove(WATER_CX.c1, 'c1', () => { executeGateClose(2); setTimeout(() => executeWaterBalance('c1', 'up', 1), 1500); }) },
+                { name: "一号闸室水位已平齐 (→上游)", btn: "执行下一步：开启一号闸门", action: null },
+                { name: "开启一号主闸门", btn: "执行下一步：驶入上游库区", action: () => executeGateOpen(1) },
+                { name: "顺利通过三峡五级船闸 (上行)", btn: "全线通航完成 ✓", action: () => executeShipMove(WATER_CX.up, 'up', null) }
+            ];
+        }
+    }
+
+    // ==========================================
+    // 11. 核心动画函数
+    // ==========================================
+    function executeWaterBalance(srcId, dstId, corridorId) {
+        const srcH = waterMeshes[srcId].currentH;
+        const dstH = waterMeshes[dstId].currentH;
+        const targetH = (srcH + dstH) / 2;
+
+        openCorridorValve(corridorId);
+        activeCorridorId = corridorId;
+        const cd = corridorData[corridorId];
+        updateStatusUI(
+            `正在开启第 ${corridorId} 号地下输水渠道 (${cd.label})，连通器原理物理找平 (${srcId}↔${dstId})...`,
+            `渠道${corridorId} 开启中`
+        );
+        updateCorridorUI(corridorId, '开启中');
+
+        const duration = 4000;
+        new TWEEN.Tween(waterMeshes[srcId].mesh.scale)
+            .to({ y: targetH }, duration)
+            .easing(TWEEN.Easing.Quadratic.InOut)
+            .onUpdate(() => {
+                const chamber = getShipCurrentChamber();
+                if (chamber === srcId || chamber === dstId) {
+                    shipObj.position.y = waterMeshes[chamber].mesh.scale.y + 2;
+                    updateElevationUI(shipObj.position.y);
+                }
+            }).start();
+
+        new TWEEN.Tween(waterMeshes[dstId].mesh.scale)
+            .to({ y: targetH }, duration)
+            .easing(TWEEN.Easing.Quadratic.InOut)
+            .onComplete(() => {
+                waterMeshes[srcId].currentH = targetH;
+                waterMeshes[dstId].currentH = targetH;
+                closeCorridorValve(corridorId);
+                activeCorridorId = null;
+                updateCorridorUI(corridorId, '关闭');
+                completeAction(
+                    `第 ${corridorId} 级连通器水位平齐完成 (±${Math.abs(srcH - targetH).toFixed(1)}m)，具备开门条件。`,
+                    "待命 (密封)"
+                );
+            }).start();
+    }
+
+    function executeGateOpen(gateId) {
+        updateStatusUI(`正在提升第 ${gateId} 号主闸门（闸门沿导向槽上升，让出船舶通道）...`);
+        const gel = document.getElementById(`ui-g${gateId}`);
+        if (gel) { gel.innerText = "正在开启..."; gel.style.color = "var(--accent-yellow)"; }
+
+        new TWEEN.Tween(gateMeshes[gateId].group.position)
+            .to({ y: GATE_OPEN_Y }, 2500)
+            .easing(TWEEN.Easing.Cubic.InOut)
+            .onComplete(() => {
+                gateOpenState[gateId] = true;
+                if (gel) { gel.innerText = "已完全开启"; gel.style.color = "var(--accent-green)"; }
+                updateCollisionUI();
+                completeAction();
+            }).start();
+    }
+
+    function executeGateClose(gateId) {
+        const gel = document.getElementById(`ui-g${gateId}`);
+        if (gel) { gel.innerText = "正在关闭..."; gel.style.color = "var(--accent-yellow)"; }
+        new TWEEN.Tween(gateMeshes[gateId].group.position)
+            .to({ y: 0 }, 1500)
+            .easing(TWEEN.Easing.Cubic.InOut)
+            .onComplete(() => {
+                gateOpenState[gateId] = false;
+                if (gel) { gel.innerText = "已关闭"; gel.style.color = "var(--text-muted)"; }
+                updateCollisionUI();
+            }).start();
+    }
+
+    function executeShipMove(targetX, targetAreaId, onCompleteCallback) {
+        const sx = shipObj.position.x;
+        let pathGates = [];
+        for (let gid = 1; gid <= NUM_GATES; gid++) {
+            const gx = GATE_X[gid - 1];
+            if ((sx < gx && targetX > gx) || (sx > gx && targetX < gx)) {
+                pathGates.push(gid);
+            }
+        }
+        for (const gid of pathGates) {
+            if (!gateOpenState[gid]) {
+                showWarning(`🛑 安全保护：第 ${gid} 号闸门未开启，船舶无法通过！请先执行开门步骤。`);
+                completeAction("❌ 通行受阻：闸门未开启，请按工艺流程顺序操作。");
+                return;
+            }
+        }
+
+        updateStatusUI(`船舶正在平稳驶过闸门通道...`);
+        const targetY = waterMeshes[targetAreaId].currentH + 2;
+        new TWEEN.Tween(controls.target)
+            .to({ x: targetX, y: 0, z: activeLineZ }, 3000)
+            .start();
+        new TWEEN.Tween(shipObj.position)
+            .to({ x: targetX, y: targetY }, 4000)
+            .easing(TWEEN.Easing.Sinusoidal.InOut)
+            .onUpdate(() => {
+                updateElevationUI(shipObj.position.y);
+                updateCollisionUI();
+            })
+            .onComplete(() => {
+                updateCollisionUI();
+                if (onCompleteCallback) {
+                    onCompleteCallback();
+                } else if (targetAreaId === 'down' || targetAreaId === 'up') {
+                    completeAction("🎉 双线五级船闸全线通航完成！船舶已安全驶向目标水域。");
+                } else {
+                    completeAction("船舶已安全停靠在闸室内，等待下一轮调控。");
+                }
+            }).start();
+    }
+
+    // ==========================================
+    // 12. 渠道阀门动画
+    // ==========================================
+    function openCorridorValve(corridorId) {
+        const cd = corridorData[corridorId];
+        if (!cd) return;
+        cd.isOpen = true;
+        // 阀门变绿 + 两个输水口变蓝发光
+        cd.valveBody.material = valveOpenMat.clone();
+        cd.ports.forEach(p => { p.material = cd.activePortMat; });
+        new TWEEN.Tween(cd.wheel.rotation)
+            .to({ z: Math.PI * 2 }, 1500)
+            .easing(TWEEN.Easing.Quadratic.Out).start();
+        new TWEEN.Tween(cd.valveGroup.position)
+            .to({ y: 1.5 }, 1500)
+            .easing(TWEEN.Easing.Quadratic.Out).start();
+        if (corridorParticles[corridorId]) {
+            corridorParticles[corridorId].forEach(p => { p.visible = true; });
+        }
+    }
+
+    function closeCorridorValve(corridorId) {
+        const cd = corridorData[corridorId];
+        if (!cd) return;
+        cd.isOpen = false;
+        // 阀门变红 + 两个输水口恢复暗色
+        cd.valveBody.material = valveClosedMat.clone();
+        cd.ports.forEach(p => { p.material = cd.basePortMat; });
+        new TWEEN.Tween(cd.valveGroup.position)
+            .to({ y: -1.5 }, 1000)
+            .easing(TWEEN.Easing.Quadratic.In).start();
+        setTimeout(() => {
+            if (corridorParticles[corridorId]) {
+                corridorParticles[corridorId].forEach(p => { p.visible = false; });
+            }
+        }, 1000);
+    }
+
+    // ==========================================
+    // 13. UI 更新函数
+    // ==========================================
+    function buildStatusGrid() {
+        const grid = document.getElementById('grid-status');
+        let html = '';
+        for (let gid = 1; gid <= NUM_GATES; gid++) {
+            html += `<div class="status-box"><div class="label">${gid}号闸门</div><div class="value" id="ui-g${gid}" style="color:var(--text-muted)">已关闭</div></div>`;
+        }
+        html += `<div class="status-box"><div class="label">输水阀门</div><div class="value" id="ui-valve" style="color:var(--accent-yellow)">待命 (密封)</div></div>`;
+        for (let cid = 1; cid <= NUM_GATES; cid++) {
+            html += `<div class="status-box"><div class="label">渠道${cid}号</div><div class="value" id="ui-c${cid}" style="color:#64748b;">关闭</div></div>`;
+        }
+        html += `<div class="status-box"><div class="label">碰撞安全</div><div class="value" id="ui-collision" style="color:var(--accent-green);">安全 ✓</div></div>`;
+        grid.innerHTML = html;
+    }
+
+    function initUI() {
+        buildStatusGrid();
+        processSteps = buildProcessSteps();
+        const list = document.getElementById('steps-list');
+        list.innerHTML = '';
+        processSteps.forEach((step, idx) => {
+            const el = document.createElement('div');
+            el.className = `step-item ${idx === 0 ? 'active' : ''}`;
+            el.id = `step-ui-${idx}`;
+            el.innerHTML = `<div class="step-num">${idx}</div><div>${step.name}</div>`;
+            list.appendChild(el);
+        });
+        currentStep = 0;
+        updateElevationUI(shipObj.position.y);
+        const btn = document.getElementById('btn-next');
+        btn.disabled = false;
+        btn.innerText = processSteps[0].btn;
+        btn.style.background = 'var(--primary-blue)';
+        updateDirectionBadge();
+        for (let gid = 1; gid <= NUM_GATES; gid++) {
+            const el = document.getElementById(`ui-g${gid}`);
+            if (el) { el.innerText = "已关闭"; el.style.color = "var(--text-muted)"; }
+        }
+        for (let cid = 1; cid <= NUM_GATES; cid++) {
+            updateCorridorUI(cid, '关闭');
+        }
+        const ve = document.getElementById('ui-valve');
+        if (ve) ve.innerText = "待命 (密封)";
+        updateCollisionUI();
+        updateQuestionUI();
+        updateStatusUI(
+            direction === 'downstream'
+                ? '双线五级船闸就绪。万吨船队停靠在三峡大坝175m蓄水区(B线)，等待进入第一级闸室。请下达动作指令。'
+                : '双线五级船闸就绪。船队停靠在下游62m航道(B线)，等待进入第五级闸室上行。请下达动作指令。'
+        );
+    }
+
+    function updateElevationUI(yPos) {
+        const ratio = (175 - 62) / (60 - 15);
+        const realElevation = 62 + (yPos - 2 - 15) * ratio;
+        document.getElementById('ui-elevation').innerText = `${Math.max(62, Math.min(175, realElevation)).toFixed(1)} m`;
+    }
+
+    function updateStatusUI(desc, valveStatus) {
+        document.getElementById('ui-step-desc').innerText = desc;
+        if (valveStatus) { const ve = document.getElementById('ui-valve'); if (ve) ve.innerText = valveStatus; }
+    }
+
+    function updateCorridorUI(corridorId, status) {
+        const el = document.getElementById(`ui-c${corridorId}`);
+        if (el) {
+            el.innerText = status;
+            el.style.color = status === '开启中' ? 'var(--accent-green)' : '#64748b';
+        }
+    }
+
+    function updateDirectionBadge() {
+        const badge = document.getElementById('dir-badge');
+        const btn = document.getElementById('btn-direction');
+        if (direction === 'downstream') {
+            badge.innerText = '▼ 下行';
+            badge.style.background = 'rgba(251,191,36,0.2)';
+            badge.style.color = '#fbbf24';
+            btn.innerText = '切换上行 ▲';
+            btn.classList.remove('upstream');
+        } else {
+            badge.innerText = '▲ 上行';
+            badge.style.background = 'rgba(34,197,94,0.2)';
+            badge.style.color = '#22c55e';
+            btn.innerText = '切换下行 ▼';
+            btn.classList.add('upstream');
+        }
+    }
+
+    // ==========================================
+    // 14. 科普问答
+    // ==========================================
+    const questions = [
+        { q: "当万吨级巨轮驶入三峡闸室时，闸室底部的承重会瞬间变大吗？", a: "<strong>答：完全不会！</strong>根据阿基米德浮力原理，船排开的水的重量正好等于船的重量。多余的水会通过连通器溢出，闸底受压保持不变！" },
+        { q: '三峡船闸被称为"天下第一门"，推开水中重达800多吨的单扇人字门需要多巨大的马力？', a: '<strong>答：四两拨千斤！</strong>在开门前，必须利用地下输水廊道(连通器原理)平齐两侧水位。当两侧水压差完全为0时，只需两台功率不大的微型液压马达就能平稳推开巨门。' },
+        { q: '为什么三峡大坝要建"双线五级"船闸，而不是直接建一个超大单级船闸一步到位？', a: '<strong>答：因为水压太可怕了！</strong>三峡大坝上下游落差最高达113米(约40层楼高)，如果建单级船闸，底部巨大水压会击穿普通闸门。分为五级后，每级落差不到22.6米，保证了绝对安全。' },
+        { q: '输水廊道（连通器）在船闸中扮演什么角色？', a: '<strong>答：船闸的"血液循环系统"！</strong>地下输水渠道连接相邻闸室，通过阀门控制水流。灌水时从上游引水，泄水时排向下游，全程利用重力自流，不耗费额外能源，是绿色工程的典范。' },
+        { q: '三峡大坝的双线船闸是如何实现双向通航的？', a: '<strong>答：双线并行，各行其道！</strong>两条航道并列布置，中间由隔墩分开。通常左线（A线）供上行船舶使用，右线（B线）供下行船舶使用，互不干扰，极大提高了通过效率。' }
+    ];
+    let currentQIdx = 0;
+    window.nextQuestion = function () {
+        currentQIdx = (currentQIdx + 1) % questions.length;
+        updateQuestionUI();
+    };
+    function updateQuestionUI() {
+        document.getElementById('q-text').innerText = questions[currentQIdx].q;
+        document.getElementById('a-text').innerHTML = questions[currentQIdx].a;
+    }
+
+    // ==========================================
+    // 15. 用户操作
+    // ==========================================
+    window.executeNextStep = function () {
+        if (isAnimating || currentStep >= processSteps.length - 1) return;
+        isAnimating = true;
+        const btn = document.getElementById('btn-next');
+        btn.disabled = true;
+        btn.innerText = "系统执行中...";
+        document.getElementById(`step-ui-${currentStep}`).classList.remove('active');
+        document.getElementById(`step-ui-${currentStep}`).classList.add('done');
+        currentStep++;
+        document.getElementById(`step-ui-${currentStep}`).classList.add('active');
+        document.getElementById('ui-step-tag').innerText =
+            `三峡工况 ${currentStep} / ${processSteps.length - 1} (${direction === 'downstream' ? '下行' : '上行'})`;
+        if (processSteps[currentStep].action) {
+            processSteps[currentStep].action();
+        } else {
+            completeAction();
+        }
+    };
+
+    function completeAction(customDesc, valveStatus) {
+        isAnimating = false;
+        updateStatusUI(customDesc || "动作执行完毕，等待下一步指令。", valveStatus || null);
+        const btn = document.getElementById('btn-next');
+        if (currentStep < processSteps.length - 1) {
+            btn.disabled = false;
+            btn.innerText = processSteps[currentStep].btn;
+            btn.style.background = 'var(--primary-blue)';
+        } else {
+            btn.innerText = "全流程已完成 ✓";
+            btn.style.background = "var(--accent-green)";
+        }
+    }
+
+    window.toggleDirection = function () {
+        if (isAnimating) { showWarning("动画执行中，请等待当前步骤完成后再切换方向。"); return; }
+        direction = direction === 'downstream' ? 'upstream' : 'downstream';
+        resetAllState();
+        initUI();
+        document.getElementById('ui-step-tag').innerText =
+            `三峡工况 0 / ${processSteps.length - 1} (${direction === 'downstream' ? '下行' : '上行'})`;
+    };
+
+    function resetAllState() {
+        TWEEN.removeAll();
+        LEVEL_ORDER.forEach(key => {
+            H[key] = INITIAL_H[key];
+            waterMeshes[key].currentH = INITIAL_H[key];
+            waterMeshes[key].mesh.scale.y = INITIAL_H[key];
+        });
+        for (let gid = 1; gid <= NUM_GATES; gid++) {
+            gateOpenState[gid] = false;
+            gateMeshes[gid].group.position.y = 0;
+        }
+        for (let cid = 1; cid <= NUM_GATES; cid++) {
+            const cd = corridorData[cid];
+            if (!cd) continue;
+            cd.isOpen = false;
+            cd.valveBody.material = valveClosedMat.clone();
+            cd.ports.forEach(p => { p.material = cd.basePortMat; });
+            cd.valveGroup.position.y = 0;
+            if (corridorParticles[cid]) {
+                corridorParticles[cid].forEach(p => { p.visible = false; });
+            }
+        }
+        activeCorridorId = null;
+        activeLineZ = LZ_B;
+        const startX = direction === 'downstream' ? WATER_CX.up : WATER_CX.down;
+        const startY = direction === 'downstream' ? H.up + 2 : H.down + 2;
+        buildShip(startX, startY, activeLineZ);
+        controls.target.set(startX, 0, activeLineZ);
+        camera.position.set(startX + 200, 160, activeLineZ + 260);
+        camera.lookAt(startX, 0, activeLineZ);
+        currentStep = 0;
+        isAnimating = false;
+        processSteps = buildProcessSteps();
+    }
+
+    window.resetSimulation = function () {
+        if (isAnimating) { showWarning("动画执行中，请等待完成后再重置。"); return; }
+        TWEEN.removeAll();
+        resetAllState();
+        initUI();
+    };
+
+    // ==========================================
+    // 16. 渲染循环
+    // ==========================================
+    function animate(time) {
+        requestAnimationFrame(animate);
+        TWEEN.update(time);
+        if (shipObj && !isAnimating) {
+            shipObj.rotation.z = Math.sin(time * 0.002) * 0.01;
+            shipObj.rotation.x = Math.cos(time * 0.0015) * 0.005;
+        }
+        if (activeCorridorId && corridorParticles[activeCorridorId]) {
+            const particles = corridorParticles[activeCorridorId];
+            const cd = corridorData[activeCorridorId];
+            if (cd) {
+                const halfLen = lockL * 0.38;
+                const cx = cd.x, cz = cd.z;
+                particles.forEach(p => {
+                    if (!p.visible) return;
+                    const ud = p.userData;
+                    let newX = p.position.x + ud.speed * 0.15;
+                    if (newX > cx + halfLen) newX = cx - halfLen;
+                    if (newX < cx - halfLen) newX = cx + halfLen;
+                    p.position.x = newX;
+                    // 粒子在U形渠道内流动
+                    p.position.y = -4 + Math.sin(time * 0.01 + ud.offset) * 2.5;
+                    p.position.z = cz + Math.cos(time * 0.008 + ud.offset) * 3;
+                });
+            }
+        }
+        controls.update();
+        renderer.render(scene, camera);
+    }
+
+    initUI();
+    animate();
+
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+</script>
+</body>
+</html>
